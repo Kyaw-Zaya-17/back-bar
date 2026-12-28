@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="app-version" content="bb-0b541ceaa9ff">
+<meta name="description" content="A bartender's pocket study app.">
+<meta name="theme-color" content="#0f0d0b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Back Bar">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<title>Back Bar</title>
+<style>
+body{margin:0;min-height:100vh;min-height:100dvh;background:#0f0d0b;color:#f3ebe0;font:17px/1.5 system-ui,sans-serif;display:grid;place-items:center}
+main{max-width:380px;padding:24px;text-align:center}
+img{width:96px;height:96px;border-radius:22px}
+h1{font:600 34px Georgia,serif;margin:16px 0 6px}
+p{color:#c2b4a5;margin:0 0 18px}
+button{width:100%;min-height:54px;border-radius:14px;border:0;background:#c9a25f;color:#1a1209;font:600 17px system-ui,sans-serif}
+#m{min-height:1.5em;margin:16px 0 0;color:#e39a8c}
+main[hidden]{display:none}
+</style>
+</head>
+<body>
+<main id="lock" hidden><img src="icons/icon-192.png" alt=""><h1>Back Bar</h1><p>This app is private. Open it once with your private file.</p><button id="b">Choose my private file</button><input type="file" id="f" hidden aria-label="Private file"><p id="m" role="status"></p></main>
+<script>
+/* The app is locked in app.bin (AES-GCM). The key is only in the owner's private file, and on the phone that opened it. */
+(async()=>{
+  const K="bb-key", $=i=>document.getElementById(i), un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+  const open_=async k=>{
+    const r=await fetch("app.bin?v=bb-0b541ceaa9ff"); if(!r.ok) throw new Error("net");
+    const b=new Uint8Array(await r.arrayBuffer()), key=await crypto.subtle.importKey("raw",un(k),"AES-GCM",false,["decrypt"]);
+    const z=await crypto.subtle.decrypt({name:"AES-GCM",iv:b.slice(0,12)},key,b.slice(12));
+    return new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream("gzip"))).text(); };
+  const show=h=>{ document.open(); document.write(h); document.close(); };
+  let k=null; try{ k=localStorage.getItem(K); }catch(e){}
+  if(k){ try{ show(await open_(k)); return; }catch(e){ $("m").textContent=e.message==="net"||e instanceof TypeError?"No internet and nothing saved yet. Try again on Wi-Fi.":"The key does not fit any more. Choose your private file again."; } }
+  $("lock").hidden=false; $("b").onclick=()=>$("f").click();
+  $("f").onchange=async e=>{ const f=e.target.files[0]; e.target.value=""; if(!f) return; $("m").textContent="Opening…";
+    try{ const t=await f.text(), j=JSON.parse(t); if(!j.key) throw 0; const h=await open_(j.key); localStorage.setItem(K,j.key); if(j.data) try{ sessionStorage.setItem("bb-first",t); }catch(x){} show(h); }
+    catch(x){ $("m").textContent="This is not the right file. Please choose your private Back Bar file."; } };
+})();
+</script>
+</body>
+</html>
